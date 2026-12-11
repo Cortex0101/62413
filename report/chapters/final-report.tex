@@ -2,17 +2,17 @@
 
 \subsection{Project goal}
 
-The goal of the project was to build a playable adaptation of the classic PacMan game, though the foucus during development was specifically oriented towards meeting the learning objectives of the 62413 autumm course. This included using C\# and WPF and other C\# related technology described during the course.
+The goal of the project was to build a playable maze-chase game inspired by Pac-Man. During development, the focus was on meeting the learning objectives of the 62413 autumn course. This included using C\#, WPF, and other .NET technologies covered in the course.
 
 \subsection{Delivered scope}
 
-The player can play a game on the preinstalled, PackMan inspired board, or they can create their own in the board editor. The game ends when either the players looses their 3 lives, or collects all the cheeses on the board. 
-As the player collects more cheese, more cats, with different chasing behaviours spawn after certain score thresholds are achieved. Collecting the large cheeses temporairly turns RatMan into a \textit{steroid mouse} and gives him the ability to eat the cats, who are fleeing from him in this mode.
-Movement bindings are customizable from the main menu, and are bounds to WASD and arrow keys by default.
-When a game ends, a players score can be saved on a local scoreboard.
+The player can play on the included Pac-Man-inspired board or create their own in the board editor. The game ends when the player loses all three lives or collects all the cheese on the board.
+As the player collects more cheese, cats with different chasing behaviors join the round at specific thresholds. Collecting a large piece of cheese temporarily turns RatMan into a \textit{steroid mouse}, giving him the ability to eat the cats while they flee from him.
+Movement bindings can be customized from the main menu. By default, movement is bound to WASD and the arrow keys.
+When a game ends, the player's score can be saved on a local leaderboard if it qualifies.
 
 
-\reportfigure{fig:gameplay}{A round in progress on the Packman board. The sidebar shows score, lives, and cat status.}{%
+\reportfigure{fig:gameplay}{A round in progress on the Pac-Man-inspired board. The sidebar shows score, lives, and cat status.}{%
   \includegraphics[width=\linewidth,height=77mm,keepaspectratio]{img/fig1.png}}
 
 \clearpage
@@ -20,7 +20,7 @@ When a game ends, a players score can be saved on a local scoreboard.
 
 \subsection{Solution and assembly boundaries}
 
-The solution separates the responsibility for deciding what happens in a round from the responsibility for displaying it. \code{RatMan.Game} builds into \code{RatMan.Game.dll}, a .NET 10 library containing the maze topology, actor motion, and gameplay rules. Its public types use logical coordinates, directions, and elapsed time. The engine can therefore run the same scenario in a unit test or in the desktop application with the same rules. 
+The solution separates the responsibility for deciding what happens in a round from the responsibility for displaying it. \code{RatMan.Game} builds into \code{RatMan.Game.dll}, a .NET 10 library containing the maze topology, actor motion, and gameplay rules. Its public types use logical coordinates, directions, and elapsed time. The engine can therefore run the same scenario in a unit test or in the desktop application with the same rules.
 
 \code{RatMan.App} builds into the Windows-targeted \code{RatMan.dll}. It references the engine and owns the WPF views, view models, animation, and local repositories. The test project references both components. That lets the suite exercise pure engine behavior and also check the view models and selected WPF visuals. Figure~\ref{fig:projects} shows the dependency directions.
 
@@ -36,7 +36,7 @@ WPF buttons use the \code{ICommand} contract. RatMan implements it through \code
 
 \subsection{Board rendering and sprites}
 
-The game view places tiles, walls, food, and actors in layered Canvas visuals. The view models convert logical positions and movement progress into pixel coordinates. WPF bindings then position each element, and a view box scales the board to the available space. A separate sidebar presents the round's state alongside the board. 
+The game view places tiles, walls, food, and actors in layered Canvas visuals. The view models convert logical positions and movement progress into pixel coordinates. WPF bindings then position each element, and a \code{Viewbox} scales the board to the available space. A separate sidebar presents the round's state alongside the board.
 
 The sprite presenter chooses a clip from the actor's facing direction and state. A clip defines rectangular crops and frame durations. The animation code advances playback with elapsed time and reuses cached image crops. Separate position and frame calculations let a sprite animate while its game position follows the same rules as any actor. Figure~\ref{fig:gameplay} shows the resulting layers, and Figure~\ref{fig:gameplay-flow} shows when presentation updates are applied.
 
@@ -45,10 +45,10 @@ The sprite presenter chooses a clip from the actor's facing direction and state.
 
 \subsection{Domain model and invariants}
 
-\code{MazeDefinition} describes the starting layout, including dimensions, walls, spawn positions, openings, and food overrides. It has several validation checks to make sure that eg. walls and cat spawners are placed correctly.
+\code{MazeDefinition} describes the starting layout, including dimensions, walls, spawn positions, openings, and food overrides. It checks, for example, that walls and cat spawn positions are valid.
 \code{GameSession} constructs the runtime state from a validated maze. It initializes its topology, actors, and starting food, then keeps the state that changes during the round.
 
-Encapsulation makes the GameSession responsible for score and lives. Both properties have private setters. The GameSession awards points when an eligible item is collected and decrements lives when a dangerous contact occurs. Callers observe those properties and request actions through methods. This keeps the same rules in effect for keyboard input and test drivers.
+Encapsulation makes \code{GameSession} responsible for score and lives. Both properties have private setters. The session awards points when an eligible item is collected and deducts a life when dangerous contact occurs. Callers observe those properties and request actions through methods. This keeps the same rules in effect for keyboard input and test drivers.
 
 \code{GridPosition} is a \code{readonly record struct}. Two values with the same row and column compare equal, so a position can identify a food item in a typed dictionary regardless of where the value came from. Its generic parameters, \code{GridPosition} and \code{FoodKind}, specify the key and value types at compile time. The read-only public view of that dictionary allows presentation code to inspect the food that remains. Figure~\ref{fig:domain} summarizes the model relationships.
 
@@ -60,7 +60,7 @@ Encapsulation makes the GameSession responsible for score and lives. Both proper
 
 Keyboard input and game time enter through separate paths. The view checks the pressed key against the configured movement bindings. The view model converts a recognized key to a direction request, and the engine stores the latest request as a pending turn. Separately, WPF's rendering event supplies elapsed time through \code{RenderingClock}. The clock caps a long frame at 100 milliseconds, and the session advances as many 10-millisecond simulation steps as the accumulated time allows, retaining the remainder for the next update. Figure~\ref{fig:gameplay-flow} shows how the paths meet.
 
-Consider RatMan moving right along a corridor. Pressing Up while travelling towards a tile with a wall above it queues Up. When the rat reaches that tile, the turn is still unavailable, so it continues right. If the following tile opens upward, the engine can start the pending turn there. When the rat completes a move onto a tile with ordinary cheese, the engine removes that cheese and awards one point. Removing the entry also prevents later movement across that tile from awarding the same point again. The view model then updates the displayed position, remaining food, and score.
+Consider RatMan moving right along a corridor. Pressing Up while traveling toward a tile with a wall above it queues an upward turn. When the rat reaches that tile, the turn is still unavailable, so it continues right. If the following tile opens upward, the engine can start the pending turn there. When the rat completes a move onto a tile with ordinary cheese, the engine removes that cheese and awards one point. Removing the entry also prevents later movement across that tile from awarding the same point again. The view model then updates the displayed position, remaining food, and score.
 
 The fixed step also makes the order of contact and arrival testable. For example, a cat crossing the rat's path partway along an edge is handled before food at the destination is collected. Tests can drive the session with explicit elapsed times and check the resulting state without waiting for screen frames.
 
@@ -113,7 +113,7 @@ The ranking uses LINQ over in-memory entries. \code{OrderByDescending} sorts by 
 \clearpage
 \subsection{Threading and async I/O}
 
-The WPF UI thread runs the game view's rendering callback, drives the session, and applies the resulting presentation changes. The engine processes each step serially to preserve the defined ordering of movement, contact, and scoring. A task awaiting file I/O can yield to the UI while the operation is incomplete. That is asynchronous progress, distinct from CPU parallelism, which would schedule game calculations to run simultaneously. Shared game state and the small board sizes make serial updates a practical choice.
+The WPF UI thread runs the game view's rendering callback, drives the session, and applies the resulting presentation changes. The engine processes each step serially to preserve the defined ordering of movement, contact, and scoring. A UI event handler can await file I/O, letting the UI thread handle other work while the operation is in progress. That is asynchronous progress, distinct from CPU parallelism, which would schedule game calculations to run simultaneously. Shared game state and the small board sizes make serial updates a practical choice.
 
 The high-score repository serializes submissions targeting the same file within the process by awaiting a per-path \code{SemaphoreSlim}. It also opens a lock file with exclusive sharing to guard against another app process writing during the read, rank, and replace sequence. This protects the whole update, since two writers could otherwise read the same old ranking and each write a snapshot missing the other's entry.
 
@@ -122,17 +122,21 @@ The application runs in the default AppDomain of its .NET process. Earlier .NET 
 \clearpage
 \section{Verification and development process}
 
-\subsection{Automated verification}
+\subsection{Automated testing}
 
-The Windows MSTest suite at application revision \code{c0c7c88} completed with 208 passes, zero failures, and zero skips. It covers game rules, storage, view models, and selected WPF rendering behavior. Table~\ref{tab:verification} shows representative cases and the behavior each one checks. The tunnel test checks the destination at the opposite edge. The collision test places steroid cheese beyond a contact occurring during movement and checks that losing a life prevents collection. The storage test starts submissions from ten repository instances targeting one temporary file and reloads the ranking to check that all ten scores survived in descending order.
+The project uses MSTest for automated testing. In the final Windows test run, all 209 test cases passed. The suite covers game rules, storage formats, view model behavior, and selected WPF behavior. Figure~\ref{fig:test-ex} shows the MSTest suite in Visual Studio during development.
+
+\reportfigure{fig:test-ex}{MSTest suite in Visual Studio Test Explorer.}{%
+  \includegraphics[width=0.72\linewidth]{diagrams/test-view.png}}
+
+Table~\ref{tab:verification} shows representative cases and the behavior each one checks. The tunnel test checks the destination at the opposite edge. The collision test places steroid cheese on the destination tile and checks that losing a life before arrival prevents collection. The storage test starts submissions from ten repository instances targeting one temporary file and reloads the ranking to check that all ten scores are still present in descending order.
 
 The rendering test also validates an observable result of arrival. The score text stays at zero halfway through a move and becomes five when the player reaches a steroid cheese tile. This checks the connection between the fixed-step model and the WPF binding.
 
-MSTest uses attributes such as \code{[TestClass]} and \code{[TestMethod]} as discovery metadata. The rendering test creates a single-threaded apartment (STA) thread for its WPF objects. The test waits for that thread to finish and propagates a failure. Within the rendering test, reflection locates the private \code{renderingClock} field by name at runtime and reads its value. The test checks that repeated loading replaces the clock, that unloading stops it, and that the field is cleared. This illustrates late binding in a concrete test, with a maintenance trade-off because a field rename also changes the lookup.
-
-\begin{table}[h!]
+\par\addvspace{1em}\noindent
+\begin{minipage}{\linewidth}
   \centering
-  \caption{Representative results from the Windows test run.}
+  \captionof{table}{Representative results from the Windows test run.}
   \label{tab:verification}
   \small
   \renewcommand{\arraystretch}{1.18}
@@ -149,26 +153,19 @@ MSTest uses attributes such as \code{[TestClass]} and \code{[TestMethod]} as dis
     View unloading & The clock stops and the view clears its reference. & WPF rendering test & Pass \\
     \bottomrule
   \end{tabularx}
-\end{table}
-
-\clearpage
-\subsection{Verification scope and limitations}
-
-Fixed-step engine tests can reproduce contact near a tile boundary, a power timer expiring, or an actor entering a tunnel. Repository tests create temporary files and exercise compatibility and recovery separately from the app's normal data. The WPF rendering case checks selected controls and lifecycle behavior in a controlled environment. Those layers provide evidence about rules, persistence, and binding. Overall difficulty, the feel of keyboard controls, and the clarity of the status panel across longer rounds are questions for playtesting.
-
-The application is a Windows desktop program because the interface uses WPF. Leaderboards compare attempts stored in one local Windows profile. In a course project this keeps deployment and storage simple. A shared leaderboard would have to define how distinct users and simultaneous submissions are handled across machines.
+\end{minipage}\par\addvspace{0.75em}
 
 \subsection{Human-supervised AI use}
 
 AI assistance helped RatMan move more quickly from a defined task to a candidate solution. An assistant could suggest an implementation approach, draft a change, or point to a likely source of a problem. This made it practical to explore and compare approaches before committing to one. The project assessed this benefit qualitatively, with review and verification still part of the development effort.
 
-The software industry is moving toward workflows in which AI assistance is routine. In Stack Overflow's 2026 Developer Survey, 66\% of those who answered the question about workplace use reported using AI coding assistants or agents \cite{stackoverflow-ai}. Hiring expectations are moving in the same direction. LinkedIn reported that the share of postings on its platform asking for AI literacy rose by about 65\% over the preceding year, and identified software engineering among the roles where employers seek these skills \cite{linkedin-ai}. For developers entering tech, practical AI literacy is becoming a baseline professional skill. Candidates who lack it can compete for fewer roles as more employers ask for it.
+The software industry is moving toward workflows in which AI assistance is routine. In Stack Overflow's 2026 Developer Survey, 66\% of those who answered the question about workplace use reported using AI coding assistants or agents \cite{stackoverflow-ai}. Hiring expectations are moving in the same direction. LinkedIn reported that the share of postings on its platform asking for AI literacy rose by about 65\% over the preceding year and identified software engineering as one of the roles where employers seek these skills \cite{linkedin-ai}. For developers entering tech, practical AI literacy is becoming an important professional skill as more employers ask for it.
 
 Using AI in RatMan gave the developer practice in directing and evaluating its work on a real codebase. The developer supplied the goal, relevant project context, and expected behavior, then reviewed proposed designs and code changes against the project's requirements and invariants. Builds and targeted tests checked specific expectations, with particular attention to event order and error handling in timing and persistence changes. The developer decided which cases needed testing and which suggestions to revise, discard, or accept, and remains responsible for explaining the resulting implementation at the examination.
 
 \clearpage
 \section{Conclusion}
 
-RatMan delivers a complete desktop maze chase with editable boards, configurable movement, and persistent leaderboards tied to the layout played. The automated suite supports the main design claims with tests of engine rules, file handling, and selected WPF behavior. The project brings the course topics together through a single application, from the use of value types and events to the handling of overlapping file operations.
+RatMan delivers a complete desktop maze chase with editable boards, configurable movement, and persistent leaderboards. The automated suite supports the main design claims with tests of engine rules, file handling, and selected WPF behavior. The project brings the course topics together through a single application, from the use of value types and events to the handling of overlapping file operations.
 
 The main architectural lesson is that an explicit boundary around the game rules makes behavior easier to reason about and verify. A test can reproduce a precise sequence of movement and contact using elapsed time, while the interface can render the same behavior with its own layout and animation. That boundary also gives the board builder and cat navigation a shared definition of which moves are legal, keeping the editor and game consistent.
