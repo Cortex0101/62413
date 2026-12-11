@@ -37,6 +37,29 @@ public sealed class SettingsTests
         finally { File.Delete(path); }
     }
 
+    [TestMethod]
+    public async Task SettingsFile_RejectsDuplicateKeysAcrossDirections()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"RatMan-settings-{Guid.NewGuid():N}.json");
+        try
+        {
+            await File.WriteAllTextAsync(path, """
+                {
+                  "version": 1,
+                  "movement": [
+                    { "direction": "Up", "firstKey": "W", "secondKey": "Up" },
+                    { "direction": "Down", "firstKey": "S", "secondKey": "Down" },
+                    { "direction": "Left", "firstKey": "A", "secondKey": "Left" },
+                    { "direction": "Right", "firstKey": "D", "secondKey": "W" }
+                  ]
+                }
+                """);
+            var repository = new FileSettingsRepository(path);
+            await Assert.ThrowsExceptionAsync<InvalidDataException>(() => repository.LoadAsync());
+        }
+        finally { File.Delete(path); }
+    }
+
     // Shares FoodViewTests' single Application/STA lifetime.
     internal static void VerifyAndRender()
     {
