@@ -2,15 +2,15 @@
 
 \subsection{Project goal}
 
-RatMan is a maze-chase game for Windows. The player steers a rat through a maze, collects cheese, and tries to clear the board before the cats take all three lives. The project also gives board creators a way to design levels inside the application. A custom layout can change where the player encounters a cat, which routes are available, and how quickly a round becomes difficult.
-
-The goal was to build a complete C\# desktop application spanning gameplay, interface design, and local persistence. The project also demonstrates the course topics through concrete implementation and verification examples \cite{exam,project}.
+The goal of the project was to build a playable adaptation of the classic PacMan game, though the foucus during development was specifically oriented towards meeting the learning objectives of the 62413 autumm course. This included using C\# and WPF and other C\# related technology described during the course.
 
 \subsection{Delivered scope}
 
-A player can start with the bundled Classic map or select a saved map from the library. During a round, the interface shows the current score, lives, cheese progress, and cat status. Collecting all cheese wins the round, and losing the last life ends it. The player can replay the same layout or return to the menu. A qualifying score can be saved with an optional name and appears on the leaderboard for that layout. Leaving an unfinished round returns directly to the menu.
+The player can play a game on the preinstalled, PackMan inspired board, or they can create their own in the board editor. The game ends when either the players looses their 3 lives, or collects all the cheeses on the board. 
+As the player collects more cheese, more cats, with different chasing behaviours spawn after certain score thresholds are achieved. Collecting the large cheeses temporairly turns RatMan into a \textit{steroid mouse} and gives him the ability to eat the cats, who are fleeing from him in this mode.
+Movement bindings are customizable from the main menu, and are bounds to WASD and arrow keys by default.
+When a game ends, a players score can be saved on a local scoreboard.
 
-The board builder supports editing dimensions, walls, border tunnels, spawns, and cheese. Saved boards become available from the map library and can be reopened for further editing. Movement has two configurable keys per direction, so players can keep the arrow keys, use WASD, or choose another set. Together, these features cover the path from creating a board to playing and comparing scores across repeated attempts. Figure~\ref{fig:gameplay} illustrates the two parts of the gameplay screen that make the round readable.
 
 \reportfigure{fig:gameplay}{A round in progress on the Packman board. The sidebar shows score, lives, and cat status.}{%
   \includegraphics[width=\linewidth,height=77mm,keepaspectratio]{img/fig1.png}}
@@ -20,11 +20,9 @@ The board builder supports editing dimensions, walls, border tunnels, spawns, an
 
 \subsection{Solution and assembly boundaries}
 
-The solution separates the responsibility for deciding what happens in a round from the responsibility for displaying it. \code{RatMan.Game} builds into \code{RatMan.Game.dll}, a .NET 10 library containing the maze topology, actor motion, and gameplay rules. Its public types use logical coordinates, directions, and elapsed time. The engine can therefore run the same scenario in a unit test or in the desktop application with the same rules. For example, a tunnel crossing can be verified independently of the sprite that represents it.
+The solution separates the responsibility for deciding what happens in a round from the responsibility for displaying it. \code{RatMan.Game} builds into \code{RatMan.Game.dll}, a .NET 10 library containing the maze topology, actor motion, and gameplay rules. Its public types use logical coordinates, directions, and elapsed time. The engine can therefore run the same scenario in a unit test or in the desktop application with the same rules. 
 
-\code{RatMan.App} builds into the Windows-targeted \code{RatMan.dll}. It references the engine and owns the WPF views, view models, animation, and local repositories. The test project references both components. That lets the suite exercise pure engine behavior and also check the view models and selected WPF visuals. Figure~\ref{fig:projects} shows the current dependency directions.
-
-A managed assembly packages compiled code and type metadata. It can also carry embedded resources. The WPF project embeds \code{Classic.maze} under a manifest resource name. When the maze library is initialized, \code{FileMazeRepository} uses the assembly that contains its own type to open the named resource stream and seed the map file. The bundled map consequently travels with the application assembly, and the saved copy can then be edited like other maps.
+\code{RatMan.App} builds into the Windows-targeted \code{RatMan.dll}. It references the engine and owns the WPF views, view models, animation, and local repositories. The test project references both components. That lets the suite exercise pure engine behavior and also check the view models and selected WPF visuals. Figure~\ref{fig:projects} shows the dependency directions.
 
 \reportfigure{fig:projects}{Solution dependencies. Arrows point to referenced projects.}{%
   \input{diagrams/project-dependencies}}
@@ -32,24 +30,25 @@ A managed assembly packages compiled code and type metadata. It can also carry e
 \clearpage
 \subsection{Navigation, commands, and binding}
 
-The interface follows Model--View--ViewModel (MVVM) \cite{mvvm}. The model defines the game rules, the view describes the visual layout, and the view model exposes the state and actions needed by XAML. The main window binds a \code{ContentControl} to \code{ActiveScreen}. Application-level data templates match the active view model's type to its corresponding view. A menu action can therefore switch screens by changing one property.
+The interface follows a Model--View--ViewModel (MVVM) architecture \cite{mvvm}. The model defines the game rules, the view describes the visual layout, and the view model exposes the state and actions needed by XAML. The main window binds a \code{ContentControl} to \code{ActiveScreen}. Application-level data templates match the active view model's type to its corresponding view. A menu action can therefore switch screens by changing one property.
 
 WPF buttons use the \code{ICommand} contract. RatMan implements it through \code{RelayCommand}. Its \code{Action<object?>} delegate executes the command. An optional \code{Predicate<object?>} delegate determines when it is available. The view model supplies the behavior, often as a lambda, and the view binds to the resulting command. For example, Replay becomes available when a round has finished and the application is free to start another. A change in status prompts WPF to recheck command availability. Inheritance also shares common behavior. \code{GameViewModel} derives from \code{ScreenViewModel}, which supplies a title and inherits property notification from \code{ObservableObject}.
 
-The score illustrates the return path to the interface. After the session advances, the game view model copies the engine's score into its bindable property. A changed value raises \code{PropertyChanged}, which lets the score text update. WPF builds views from XAML and handwritten C\# using partial classes. The handwritten constructor calls the generated \code{InitializeComponent} method, and \code{GameView} handles keyboard focus and the rendering clock as part of its view lifecycle.
-
 \subsection{Board rendering and sprites}
 
-The game view places tiles, walls, food, and actors in layered Canvas visuals. The view models convert logical positions and movement progress into pixel coordinates. WPF bindings then position each element, and a view box scales the board to the available space. A separate sidebar presents the round's state alongside the board. The sprite presenter chooses a clip from the actor's facing direction and state. A clip defines rectangular crops and frame durations. The animation code advances playback with elapsed time and reuses cached image crops. Separate position and frame calculations let a sprite animate while its game position follows the same rules as any actor. Figure~\ref{fig:gameplay} shows the resulting layers, and Figure~\ref{fig:gameplay-flow} shows when presentation updates are applied.
+The game view places tiles, walls, food, and actors in layered Canvas visuals. The view models convert logical positions and movement progress into pixel coordinates. WPF bindings then position each element, and a view box scales the board to the available space. A separate sidebar presents the round's state alongside the board. 
+
+The sprite presenter chooses a clip from the actor's facing direction and state. A clip defines rectangular crops and frame durations. The animation code advances playback with elapsed time and reuses cached image crops. Separate position and frame calculations let a sprite animate while its game position follows the same rules as any actor. Figure~\ref{fig:gameplay} shows the resulting layers, and Figure~\ref{fig:gameplay-flow} shows when presentation updates are applied.
 
 \clearpage
 \section{Game engine and maze design}
 
 \subsection{Domain model and invariants}
 
-\code{MazeDefinition} describes the starting layout, including dimensions, walls, spawn positions, openings, and food overrides. Its validation checks that the two spawns occupy different cells, that walls separate adjacent cells inside the board, and that food overrides are consistent. \code{GameSession} constructs the runtime state from a validated maze. It initializes its topology, actors, and starting food, then keeps the state that changes during the round.
+\code{MazeDefinition} describes the starting layout, including dimensions, walls, spawn positions, openings, and food overrides. It has several validation checks to make sure that eg. walls and cat spawners are placed correctly.
+\code{GameSession} constructs the runtime state from a validated maze. It initializes its topology, actors, and starting food, then keeps the state that changes during the round.
 
-Encapsulation makes the session responsible for score and lives. Both properties have private setters. The session awards points when an eligible item is collected and decrements lives when a dangerous contact occurs. Callers observe those properties and request actions through methods. This keeps the same rules in effect for keyboard input and test drivers.
+Encapsulation makes the GameSession responsible for score and lives. Both properties have private setters. The GameSession awards points when an eligible item is collected and decrements lives when a dangerous contact occurs. Callers observe those properties and request actions through methods. This keeps the same rules in effect for keyboard input and test drivers.
 
 \code{GridPosition} is a \code{readonly record struct}. Two values with the same row and column compare equal, so a position can identify a food item in a typed dictionary regardless of where the value came from. Its generic parameters, \code{GridPosition} and \code{FoodKind}, specify the key and value types at compile time. The read-only public view of that dictionary allows presentation code to inspect the food that remains. Figure~\ref{fig:domain} summarizes the model relationships.
 
@@ -161,11 +160,11 @@ The application is a Windows desktop program because the interface uses WPF. Lea
 
 \subsection{Human-supervised AI use}
 
-AI assistance was used to speed up development. Its value was in shortening the time from a defined task to a candidate solution that could be evaluated. It can help explore an implementation approach, produce an initial draft, or suggest where to investigate a problem. The developer supplies the goal, relevant project context, and expected behavior. Those decisions give the developer a basis for judging whether the result fits RatMan.
+AI assistance helped RatMan move more quickly from a defined task to a candidate solution. An assistant could suggest an implementation approach, draft a change, or point to a likely source of a problem. This made it practical to explore and compare approaches before committing to one. The project assessed this benefit qualitatively, with review and verification still part of the development effort.
 
-Human supervision applies to both the proposed design and the resulting changes. The developer reviews suggestions in the context of the existing code, checks that the relevant requirements and invariants are preserved, and revises or discards outputs that conflict with them. Builds and targeted tests supply evidence for behavior that can be checked automatically. Changes involving timing or persistence need particular attention to the order of events and the handling of errors. A passing test is a check of a specific expectation, and the developer still decides which expectations need to be exercised.
+The software industry is moving toward workflows in which AI assistance is routine. In Stack Overflow's 2026 Developer Survey, 66\% of those who answered the question about workplace use reported using AI coding assistants or agents \cite{stackoverflow-ai}. Hiring expectations are moving in the same direction. LinkedIn reported that the share of postings on its platform asking for AI literacy rose by about 65\% over the preceding year, and identified software engineering among the roles where employers seek these skills \cite{linkedin-ai}. For developers entering tech, practical AI literacy is becoming a baseline professional skill. Candidates who lack it can compete for fewer roles as more employers ask for it.
 
-The developer remains responsible for accepting changes and for explaining the resulting implementation at the examination. The development benefit is qualitative. AI reduces some of the effort involved in exploring and drafting a candidate, while the time for review and verification remains part of the work. Project decisions and the evidence for them remain attributable to the developer.
+Using AI in RatMan gave the developer practice in directing and evaluating its work on a real codebase. The developer supplied the goal, relevant project context, and expected behavior, then reviewed proposed designs and code changes against the project's requirements and invariants. Builds and targeted tests checked specific expectations, with particular attention to event order and error handling in timing and persistence changes. The developer decided which cases needed testing and which suggestions to revise, discard, or accept, and remains responsible for explaining the resulting implementation at the examination.
 
 \clearpage
 \section{Conclusion}
